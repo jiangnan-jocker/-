@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理端 - 志愿者平台</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+  <div id="loginBox" class="container mt-5" style="max-width:400px;">
+    <div class="card shadow">
+      <div class="card-body text-center">
+        <h3>🤝 管理端登录</h3>
+        <input id="username" class="form-control mb-2" placeholder="账号" value="admin">
+        <input id="password" type="password" class="form-control mb-3" placeholder="密码" value="admin123">
+        <button class="btn btn-primary w-100" onclick="login()">登录</button>
+        <p id="loginError" class="text-danger mt-2"></p>
+      </div>
+    </div>
+  </div>
+  <div id="mainBox" style="display:none;">
+    <nav class="navbar navbar-dark bg-dark"><div class="container"><span class="navbar-brand">📋 管理平台</span><button class="btn btn-outline-light btn-sm" onclick="logout()">退出</button></div></nav>
+    <div class="container mt-3">
+      <ul class="nav nav-tabs">
+        <li class="nav-item"><button class="nav-link active" onclick="switchTab('volunteers')">志愿者管理</button></li>
+        <li class="nav-item"><button class="nav-link" onclick="switchTab('activities')">活动管理</button></li>
+      </ul>
+      <div id="volunteersTab" class="mt-3">
+        <div class="card mb-3"><div class="card-header">➕ 添加志愿者</div>
+          <div class="card-body">
+            <div class="row g-2">
+              <div class="col-md-3"><input id="vName" class="form-control" placeholder="姓名*"></div>
+              <div class="col-md-2"><input id="vAge" class="form-control" placeholder="年龄"></div>
+              <div class="col-md-3"><input id="vPhone" class="form-control" placeholder="电话"></div>
+              <div class="col-md-4"><input id="vSkills" class="form-control" placeholder="技能"></div>
+            </div>
+            <button class="btn btn-success mt-2" onclick="addVolunteer()">添加</button>
+            <span id="addMsg" class="ms-2"></span>
+          </div>
+        </div>
+        <div class="card"><div class="card-header">👥 志愿者列表</div>
+          <div class="card-body"><table class="table table-striped"><thead><tr><th>ID</th><th>姓名</th><th>电话</th><th>技能</th><th>操作</th></tr></thead><tbody id="volTable"></tbody></table></div>
+        </div>
+      </div>
+      <div id="activitiesTab" class="mt-3" style="display:none;">
+        <div class="card mb-3"><div class="card-header">📅 创建活动</div>
+          <div class="card-body">
+            <div class="row g-2">
+              <div class="col-md-3"><input id="aTitle" class="form-control" placeholder="标题*"></div>
+              <div class="col-md-3"><input id="aDate" type="date" class="form-control"></div>
+              <div class="col-md-3"><input id="aLocation" class="form-control" placeholder="地点"></div>
+              <div class="col-md-3"><input id="aMax" type="number" class="form-control" placeholder="人数上限"></div>
+            </div>
+            <button class="btn btn-primary mt-2" onclick="addActivity()">创建</button>
+            <span id="actMsg" class="ms-2"></span>
+          </div>
+        </div>
+        <div class="card"><div class="card-header">📋 活动列表</div>
+          <div class="card-body"><table class="table table-striped"><thead><tr><th>标题</th><th>日期</th><th>地点</th><th>操作</th></tr></thead><tbody id="actTable"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    let token='';
+    async function api(u,m='GET',b=null){const o={method:m,headers:{'Authorization':'Bearer '+token}};if(b){o.headers['Content-Type']='application/json';o.body=JSON.stringify(b)}return (await fetch(u,o)).json()}
+    async function login(){const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.getElementById('username').value,password:document.getElementById('password').value})});const d=await r.json();if(d.token&&d.role==='admin'){token=d.token;document.getElementById('loginBox').style.display='none';document.getElementById('mainBox').style.display='block';loadVolunteers();loadActivities()}else{document.getElementById('loginError').textContent='登录失败'}}
+    function logout(){token='';location.reload()}
+    function switchTab(t){document.getElementById('volunteersTab').style.display=t==='volunteers'?'block':'none';document.getElementById('activitiesTab').style.display=t==='activities'?'block':'none'}
+    async function loadVolunteers(){const v=await api('/api/volunteers');document.getElementById('volTable').innerHTML=v.map(x=>`<tr><td>${x.id}</td><td>${x.name}</td><td>${x.phone||''}</td><td>${x.skills||''}</td><td><button class="btn btn-sm btn-danger" onclick="delVol(${x.id})">删除</button></td></tr>`).join('')}
+    async function addVolunteer(){const r=await api('/api/volunteers','POST',{name:document.getElementById('vName').value,age:document.getElementById('vAge').value||null,phone:document.getElementById('vPhone').value,skills:document.getElementById('vSkills').value});document.getElementById('addMsg').textContent=r.message||r.error;if(r.id)loadVolunteers()}
+    async function delVol(id){if(confirm('确定删除？')){await api('/api/volunteers/'+id,'DELETE');loadVolunteers()}}
+    async function loadActivities(){const a=await api('/api/activities');document.getElementById('actTable').innerHTML=a.map(x=>`<tr><td>${x.title}</td><td>${x.activity_date}</td><td>${x.location||''}</td><td><button class="btn btn-sm btn-danger" onclick="delAct(${x.id})">删除</button></td></tr>`).join('')}
+    async function addActivity(){const r=await api('/api/activities','POST',{title:document.getElementById('aTitle').value,activity_date:document.getElementById('aDate').value,location:document.getElementById('aLocation').value,max_participants:document.getElementById('aMax').value||0});document.getElementById('actMsg').textContent=r.message||r.error;if(r.id)loadActivities()}
+    async function delAct(id){if(confirm('确定删除？')){await api('/api/activities/'+id,'DELETE');loadActivities()}}
+  </script>
+</body>
+</html>
